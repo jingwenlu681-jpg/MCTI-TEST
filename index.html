@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>MCTI 人格测试 - 终极专业版</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #eef2f3; text-align: center; padding-top: 40px; margin: 0; }
+        #app-container { background: white; max-width: 600px; margin: 0 auto; padding: 40px 30px; border-radius: 12px; box-shadow: 0 10px 20px rgba(0,0,0,0.05); }
+        .btn { display: block; width: 100%; padding: 16px; margin: 12px 0; background-color: #4CAF50; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 15px; transition: 0.2s; line-height: 1.5; }
+        .btn:hover { background-color: #45a049; transform: translateY(-2px); }
+        
+        #result-container { display: none; }
+        .result-title { color: #8e44ad; font-size: 28px; font-weight: bold; letter-spacing: 2px; margin-bottom: 5px; }
+        #mob-name { color: #2c3e50; font-size: 32px; margin-top: 10px; }
+        
+        #mob-image { width: 180px; height: 180px; object-fit: contain; margin: 20px auto; display: none; border-radius: 10px; }
+        #mob-desc { line-height: 1.8; color: #555; text-align: left; padding: 20px; background: #f8f9fa; border-radius: 10px; border-left: 5px solid #4CAF50; font-size: 15px; margin-bottom: 20px;}
+        #progress-text { color: #95a5a6; font-size: 14px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div id="app-container">
+        <div id="quiz-container">
+            <h2>MCTI 我的世界人格测试</h2>
+            <p id="progress-text">进度: 1 / 45</p>
+            <h3 id="question-text" style="margin: 30px 0; min-height: 60px; line-height: 1.4;">题目加载中...</h3>
+            
+            <div id="options-container"></div>
+        </div>
+
+        <div id="result-container">
+            <h2>你的 MCTI 基因是：</h2>
+            <p class="result-title" id="mcti-code">计算中...</p>
+            
+            <img id="mob-image" src="" alt="你的专属生物">
+            <h1 id="mob-name">生物名称</h1>
+            <p id="mob-desc">性格简述加载中...</p>
+            
+            <canvas id="radarChart" style="max-width: 400px; margin: 30px auto;"></canvas>
+            
+            <div id="detailed-analysis" style="display: none; margin-top: 30px;"></div>
+
+            <button class="btn" style="background-color: #3498db; margin-top: 40px; text-align: center;" onclick="location.reload()">🔄 重新测试</button>
+        </div>
+    </div>
+
+    <script src="questions.js"></script>
+
+    <script>
+        // 20 种人格数据库 (包含深度分析)
+        const mobDatabase = {
+            "GEOA": { 
+                name: "美西螈 (Axolotl)", image: "images/axolotl.png", 
+                desc: "【治愈系小霸王】平时只会卖萌，一旦队友被欺负，立马变身粉红战神。",
+                analysis: {
+                    philosophy: "爱与忠诚是战斗的最高原动力。",
+                    strengths: ["极高的同理心", "团队中的情绪粘合剂", "危急时刻的爆发力"],
+                    weaknesses: ["容易受他人情绪波动影响", "对环境和同伴的依赖性较强", "有时会因为保护他人而忽视自保"],
+                    advice: "记住，你不需要总是扮演拯救者的角色。在治愈他人之前，确保你自己也有足够的水分（休息和独处）。"
+                }
+            },
+            "GEOD": { 
+                name: "悦灵 (Allay)", image: "images/allay.png", 
+                desc: "【全自动跟屁虫】你有着极强的好奇心，哪里热闹往哪凑。你乐于助人。",
+                analysis: {
+                    philosophy: "世界的意义在于发现美好并分享美好。",
+                    strengths: ["善于发现身边的资源与美好", "不知疲倦的热情", "极佳的灵活性"],
+                    weaknesses: ["容易被新鲜事物分心", "带有讨好型人格倾向", "难以拒绝别人的请求"],
+                    advice: "你的热情很宝贵，但不要把时间浪费在捡拾毫无意义的“垃圾”上，学会对不重要的请求说不。"
+                }
+            },
+            "GEWA": { 
+                name: "凋灵 (Wither)", image: "images/wither.png", 
+                desc: "【拆迁办主任】你觉得世界太无聊，不如全部炸掉重建。创造力来自于破坏。",
+                analysis: {
+                    philosophy: "不破不立，真正的秩序建立在混沌之上。",
+                    strengths: ["颠覆性的创新思维", "无视常规的执行力", "强大的个人气场"],
+                    weaknesses: ["攻击性过强", "极难与他人妥协合作", "容易给周围人带来压力"],
+                    advice: "你的破坏力是天赋，但请尝试寻找建设性的发泄口，否则你最终会把自己的生存空间也炸成废墟。"
+                }
+            },
+            "GEWD": { 
+                name: "熊猫 (Panda)", image: "images/panda.png", 
+                desc: "【躺平艺术家】人生格言是“能滚着走绝不站着”。靠天然呆无往不利。",
+                analysis: {
+                    philosophy: "顺其自然，竹子总会有的。",
+                    strengths: ["极高的抗压能力", "随遇而安的心态", "自带亲和力与好人缘"],
+                    weaknesses: ["容易陷入重度拖延症", "缺乏主动出击的动力", "有时显得过于散漫"],
+                    advice: "躺平固然舒服，但当暴风雨来临时，打滚是无法解决所有问题的。试着为自己定一个长期目标。"
+                }
+            },
+            "GSOA": { 
+                name: "铁傀儡 (Iron Golem)", image: "images/iron_golem.png", 
+                desc: "【冷面保安大叔】话不多，安全感爆棚。只要有人敢动你的朋友，你直接起飞。",
+                analysis: {
+                    philosophy: "责任与守护是存在的唯一意义。",
+                    strengths: ["极其可靠的契约精神", "强大的秩序感", "面对困难时的实力碾压"],
+                    weaknesses: ["性格过于刚硬不知变通", "容易被狡猾的人利用", "忽视自身磨损"],
+                    advice: "你身上已经有很多裂纹了，不要总是默默承受一切。学会让别人自己面对僵尸，你也要定期给自己“加点铁锭”休整。"
+                }
+            },
+            "GSOD": { 
+                name: "雪傀儡 (Snow Golem)", image: "images/snow_golem.png", 
+                desc: "【人工造雪机】你总是默默付出，是最忠诚的伙伴。团队里最温暖的存在。",
+                analysis: {
+                    philosophy: "哪怕力量微薄，也要为世界留下一片纯洁。",
+                    strengths: ["极度的友善与纯粹", "不计回报的付出", "能在枯燥中制造乐趣"],
+                    weaknesses: ["容易成为无谓的牺牲品", "实际解决问题的能力较弱", "经常留下烂摊子让别人收拾"],
+                    advice: "丢雪球虽然勇敢，但无法击退真正的强敌。先保护好自己的核心，再去温暖别人。"
+                }
+            },
+            "GSWA": { 
+                name: "猪灵 (Piglin)", image: "images/piglin.png", 
+                desc: "【利益至上投机者】社交能力极强，但前提是对方得有金锭。极其务实。",
+                analysis: {
+                    philosophy: "万物皆有标价，等价交换是唯一的真理。",
+                    strengths: ["敏锐的商业嗅觉", "灵活变通的社交手腕", "极强的现实适应力"],
+                    weaknesses: ["过于唯物主义", "翻脸比翻书还快", "缺乏长期的情感羁绊"],
+                    advice: "金锭确实能买来很多东西，但最坚固的盔甲往往来自那些不求回报的友谊。试着建立一些非物质的联系。"
+                }
+            },
+            "GSWD": { 
+                name: "村民 (Villager)", image: "images/villager.png", 
+                desc: "【资深打工人/奸商】喜欢安稳的社区生活。遇到危险只会逃跑，但很会赚钱。",
+                analysis: {
+                    philosophy: "和平与发展是时代的主题。",
+                    strengths: ["卓越的资源整合能力", "安分守己的契约精神", "群体中的粘合剂"],
+                    weaknesses: ["遇事第一反应是退缩", "高度依赖现有的规则体系", "有时显得过于精明算计"],
+                    advice: "不要总是躲在铁傀儡的身后。当你敢于亲自拿起武器保护村庄时，你会发现自己比想象中更强大。"
+                }
+            },
+            "LEOA": { 
+                name: "末影龙 (Ender Dragon)", image: "images/ender_dragon.png", 
+                desc: "【孤傲的紫皮大妈】统治着自己的维度，不喜欢被打扰。目标感极强。",
+                analysis: {
+                    philosophy: "孤独是强者的勋章，目标是唯一的航标。",
+                    strengths: ["绝对的专注与掌控力", "不受外界干扰的独立思考", "宏大的全局视野"],
+                    weaknesses: ["性格傲慢难以亲近", "对弱者的需求感知迟钝", "容易陷入自我中心"],
+                    advice: "高处不胜寒，试着偶尔降落到地面，听听主世界的声音，协作有时能让你更快达到目的。"
+                }
+            },
+            "LEOD": { 
+                name: "潜影贝 (Shulker)", image: "images/shulker.png", 
+                desc: "【自闭症狙击手】喜欢待在小盒子里保护自己。不主动惹事，但一针见血。",
+                analysis: {
+                    philosophy: "距离产生美，沉默是最高的防御。",
+                    strengths: ["极其严密的心理防线", "冷静客观的洞察力", "不鸣则已一鸣惊人"],
+                    weaknesses: ["过度封闭自我", "习惯性拒绝外界沟通", "容易让人产生距离感"],
+                    advice: "你的壳确实很坚固，但也挡住了外面的阳光。尝试对那些真正关心你的人稍微敞开一点心扉。"
+                }
+            },
+            "LEWA": { 
+                name: "苦力怕 (Creeper)", image: "images/creeper.png", 
+                desc: "【社交恐怖分子】每次想抱抱别人都会激动地爆炸。做事全凭直觉。",
+                analysis: {
+                    philosophy: "燃烧自己，只为那一瞬间的绚烂。",
+                    strengths: ["绝不拖泥带水的决断力", "不受任何世俗束缚", "能带来极大的震撼与改变"],
+                    weaknesses: ["情绪管理能力极差", "做事不计后果", "容易误伤最亲近的人"],
+                    advice: "你的能量很惊人，但你需要学习如何控制情绪的引信。学会沟通，而不是用“爆炸”来表达你的诉求。"
+                }
+            },
+            "LEWD": { 
+                name: "嗅探兽 (Sniffer)", image: "images/sniffer.png", 
+                desc: "【考古界老顽童】喜欢独自漫步，寻找被遗忘的宝藏。活在自己的节奏里。",
+                analysis: {
+                    philosophy: "岁月静好，过去的智慧才是真正的宝藏。",
+                    strengths: ["独特的审美品味", "不被时代裹挟的内心宁静", "深厚的积淀"],
+                    weaknesses: ["有时会脱离当下社会", "行动缓慢反应迟钝", "沉溺于过去的美好"],
+                    advice: "远古的种子确实美丽，但也要学会欣赏当下的春暖花开。把你的发现分享给现代世界，你会更有价值。"
+                }
+            },
+            "LSOA": { 
+                name: "仙人掌 (Cactus)", image: "images/cactus.png", 
+                desc: "【人间清醒刺头】很有原则，边界感极强。谁强行社交就扎谁。",
+                analysis: {
+                    philosophy: "绝对的边界感，是维持和谐的前提。",
+                    strengths: ["极强的原则底线", "完全独立不依赖他人", "在恶劣环境下的坚韧"],
+                    weaknesses: ["容易刺伤真正关心你的人", "性格固执难以说服", "防备心过重"],
+                    advice: "保持独立是好事，但不用全身都长满刺。试着把最柔软的一面留给值得信任的少数人。"
+                }
+            },
+            "LSOD": { 
+                name: "小麦 (Wheat)", image: "images/wheat.png", 
+                desc: "【佛系搬砖人】只需要一点水和阳光就能活。不争不抢，默默积累。",
+                analysis: {
+                    philosophy: "润物细无声，厚积而薄发。",
+                    strengths: ["扎实的基础能力", "极度稳健可靠", "海纳百川的包容性"],
+                    weaknesses: ["缺乏存在感", "容易随大流失去个性", "才华往往被低估"],
+                    advice: "虽然扎根很重要，但偶尔也要抬头看看云端。不要总是做背景板，大胆展现你金黄色田野般的光芒。"
+                }
+            },
+            "LSWA": { 
+                name: "监守者 (Warden)", image: "images/warden.png", 
+                desc: "【暴躁的助听器】极度讨厌噪音和被打扰。有极强的领地意识。",
+                analysis: {
+                    philosophy: "在绝对的宁静中，我能听见整个世界的脉搏。",
+                    strengths: ["极其敏锐的感知力", "不怒自威的威慑力", "直击事物本质的洞察力"],
+                    weaknesses: ["极其容易暴怒", "对外界刺激过度敏感", "非黑即白的极端思维"],
+                    advice: "世界本就是喧闹的，你无法消灭所有的噪音。学会建立心理过滤机制，不要让一点小事就引发你的狂怒。"
+                }
+            },
+            "LSWD": { 
+                name: "南瓜 (Pumpkin)", image: "images/pumpkin.png", 
+                desc: "【多功能实用主义者】虽然低调，但哪里都能用到你。工具人属性点满。",
+                analysis: {
+                    philosophy: "实用才是王道，我是一块完美的砖。",
+                    strengths: ["极强的环境适应性", "多才多艺", "低调内敛不惹事"],
+                    weaknesses: ["缺乏主见和方向", "容易被当成工具人", "难以成为主角"],
+                    advice: "你可以做南瓜派，也可以做南瓜灯，但这取决于别人怎么用你。试着自己决定你的形状，做自己人生的主角。"
+                }
+            },
+            "HIDDEN_SS": { 
+                name: "山羊 (Goat)", image: "images/goat.png", 
+                desc: "【隐藏人格：极限稳健】稳如泰山，但很轴。极其罕见！",
+                analysis: {
+                    philosophy: "站稳脚跟，然后一鸣惊人。",
+                    strengths: ["令人发指的执着", "在绝境中的攀登能力", "出其不意的爆发力"],
+                    weaknesses: ["极其认死理", "一旦受刺激就会盲目冲撞", "缺乏灵活性"],
+                    advice: "稳健是你的武器，但冲撞前请务必看清前方是悬崖还是平地。"
+                }
+            },
+            "HIDDEN_XX": { 
+                name: "闪电苦力怕 (Charged Creeper)", image: "images/charged_creeper.png", 
+                desc: "【隐藏人格：能量过载】毁灭性的创新天才。极其危险且罕见！",
+                analysis: {
+                    philosophy: "我要让这世界，听见我的回音。",
+                    strengths: ["超越常理的灵感", "毁天灭地的变革能力", "极其罕见的天赋"],
+                    weaknesses: ["极其不稳定", "能量无法持久", "容易自我毁灭"],
+                    advice: "你就像一颗随时会引爆的核弹。赶紧去寻找你的“避雷针”——一个能帮你规划、落地的理性伙伴。"
+                }
+            },
+            "HIDDEN_UU": { 
+                name: "骆驼 (Camel)", image: "images/camel.png", 
+                desc: "【隐藏人格：沙漠行者】最完美的同伴。不急不躁，极度可靠。",
+                analysis: {
+                    philosophy: "路遥知马力，行久见人心。",
+                    strengths: ["极度的情绪稳定", "跨越漫长困难期的耐力", "给身边人带来安全感"],
+                    weaknesses: ["过于慢热", "面对突发危机的反应较慢", "有时过于佛系"],
+                    advice: "保持你的节奏，你是长跑冠军。但偶尔也要学会冲刺，以免错过眼前的绿洲。"
+                }
+            },
+            "HIDDEN_BB": { 
+                name: "泥土方块 (Dirt Block)", image: "images/dirt.png", 
+                desc: "【隐藏人格：绝对中庸】四个维度完美平衡！朴实无华却不可或缺。",
+                analysis: {
+                    philosophy: "万物生于泥土，最终归于泥土。",
+                    strengths: ["绝对的全面与平衡", "极其强大的包容性", "能与任何人无缝对接"],
+                    weaknesses: ["看似什么都会，实则缺乏绝对长板", "容易显得平庸无奇"],
+                    advice: "不要因为长得像泥土就感到自卑。所有的伟大建筑，最初都建立在你的基础之上。接受自己的伟大。"
+                }
+            }
+        };
+
+        let currentQuestionIndex = 0;
+        let scores = { G: 0, L: 0, E: 0, S: 0, O: 0, W: 0, A: 0, D: 0 };
+
+        // 动态渲染 4 个选项
+        function showQuestion() {
+            let q = questions[currentQuestionIndex];
+            document.getElementById("progress-text").innerText = `进度: ${currentQuestionIndex + 1} / ${questions.length}`;
+            document.getElementById("question-text").innerText = q.q;
+
+            let container = document.getElementById("options-container");
+            container.innerHTML = "";
+
+            q.options.forEach(opt => {
+                let btn = document.createElement("button");
+                btn.className = "btn";
+                btn.style.textAlign = "left"; 
+                btn.innerText = opt.text;
+                // 将对应维度的分数(weight)加进去
+                btn.onclick = () => answer(opt.value, opt.weight);
+                container.appendChild(btn);
+            });
+        }
+
+        function answer(dimension, weight) {
+            scores[dimension] += weight;
+
+            currentQuestionIndex++;
+            if(currentQuestionIndex < questions.length) {
+                showQuestion();
+            } else {
+                calculateAndShowResult();
+            }
+        }
+
+        function calculateAndShowResult() {
+            document.getElementById("quiz-container").style.display = "none";
+            document.getElementById("result-container").style.display = "block";
+
+            let finalCode = "";
+            
+            // 注意：因为加入了权重(满分变24分了)，所以隐藏触发的阈值也提高了！
+            if (scores.S >= 22) { finalCode = "HIDDEN_SS"; } 
+            else if (scores.E >= 22 && scores.A >= 18) { finalCode = "HIDDEN_XX"; } 
+            else if (scores.G === scores.L && scores.E === scores.S && scores.O === scores.W && scores.A === scores.D) { finalCode = "HIDDEN_BB"; } 
+            else if (scores.L >= 22 && scores.D >= 18) { finalCode = "HIDDEN_UU"; } 
+            else {
+                let codeStr = "";
+                codeStr += (scores.G >= scores.L) ? "G" : "L";
+                codeStr += (scores.E >= scores.S) ? "E" : "S";
+                codeStr += (scores.O >= scores.W) ? "O" : "W";
+                codeStr += (scores.A >= scores.D) ? "A" : "D";
+                finalCode = codeStr;
+            }
+
+            let finalMob = mobDatabase[finalCode] || { name: "未知生物", image: "", desc: "数据丢失了..." };
+
+            if(finalCode.includes("HIDDEN")) {
+                document.getElementById("mcti-code").innerText = "✨ 触发隐藏基因！";
+            } else {
+                document.getElementById("mcti-code").innerText = finalCode;
+            }
+            
+            document.getElementById("mob-name").innerText = finalMob.name;
+            document.getElementById("mob-desc").innerText = finalMob.desc;
+            
+            let imgBox = document.getElementById("mob-image");
+            imgBox.src = finalMob.image; 
+            imgBox.style.display = "block"; 
+            
+            // ===== 雷达图逻辑 (刻度扩大到 24) =====
+            let ctx = document.getElementById('radarChart').getContext('2d');
+            let chartData = {
+                labels: ['群居 (G)', '探索 (E)', '秩序 (O)', '激进 (A)', '独行 (L)', '扎根 (S)', '野性 (W)', '防守 (D)'],
+                datasets: [{
+                    label: '你的 MCTI 能力值',
+                    data: [scores.G, scores.E, scores.O, scores.A, scores.L, scores.S, scores.W, scores.D],
+                    backgroundColor: 'rgba(76, 175, 80, 0.4)',
+                    borderColor: 'rgba(76, 175, 80, 1)',
+                    pointBackgroundColor: '#e91e63',
+                    borderWidth: 2
+                }]
+            };
+            if(window.myRadarChart) { window.myRadarChart.destroy(); }
+            window.myRadarChart = new Chart(ctx, {
+                type: 'radar',
+                data: chartData,
+                options: {
+                    scales: {
+                        r: {
+                            beginAtZero: true, 
+                            max: 24, // 满分改成了24
+                            ticks: { display: false }
+                        }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+
+            // ===== 渲染深度分析报告 =====
+            if(finalMob.analysis) {
+                let analysisBox = document.getElementById("detailed-analysis");
+                let analysisHtml = `
+                    <div style="background: #ffffff; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); text-align: left;">
+                        <h3 style="color: #4CAF50; border-bottom: 2px solid #e0e0e0; padding-bottom: 10px; margin-top: 0;">📜 深度性格解析</h3>
+                        <p style="font-size: 16px; color: #555;"><strong>📖 核心哲学：</strong><br><span style="color: #8e44ad; font-style: italic;">"${finalMob.analysis.philosophy}"</span></p>
+                        <p style="font-size: 15px; color: #333;"><strong>✨ 性格优势：</strong><br>✔️ ${finalMob.analysis.strengths.join('<br>✔️ ')}</p>
+                        <p style="font-size: 15px; color: #333;"><strong>⚠️ 性格盲点：</strong><br>❌ ${finalMob.analysis.weaknesses.join('<br>❌ ')}</p>
+                        <p style="font-size: 15px; color: #333; background: #fff9e6; padding: 15px; border-left: 4px solid #ffc107; border-radius: 4px;"><strong>💡 专属生存建议：</strong><br>${finalMob.analysis.advice}</p>
+                    </div>
+                `;
+                analysisBox.innerHTML = analysisHtml;
+                analysisBox.style.display = "block";
+            }
+        }
+
+        // 启动测试
+        showQuestion();
+    </script>
+</body>
+</html>
